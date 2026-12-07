@@ -51,17 +51,20 @@ Khi chọn **Orchestrator**, JSON mà `agy` truyền vào `stdin` thường ch�
 
 Statusline có sẵn 5 chú pet (`cat`, `dog`, `duck`, `frog`, `ghost`) tự động animation và đổi biểu cảm theo trạng thái làm việc của agent (`idle`, `working`, `tool_use`) cũng như khi context vượt `>= 80%`.
 
-> **Lưu ý về thao tác click chuột:** `agy` chạy `statusLine.command` theo dạng render một lần ra `stdout` và không chuyển tiếp sự kiện click chuột trên terminal về script. Vì vậy bạn có thể tương tác trực tiếp bằng các lệnh CLI bên dưới (hoặc gắn alias/phím tắt terminal) — trạng thái được lưu tại `~/.cache/agy-statusline-pet.json` (fallback `/tmp/agy-statusline-pet.json`) và pet trên statusline sẽ hiện bong bóng phản hồi (`♥`, `🐟`, `🦴`, `🧶`, ...) trong 20 giây:
+> **Lưu ý về thao tác click / dropdown tại statusline:** `agy` chạy `statusLine.command` theo dạng render một lần ra `stdout` và không hỗ trợ dropdown UI hay chuyển tiếp sự kiện click chuột từ thanh trạng thái về script. Thay vào đó, khi chạy `./install.sh`, bộ cài sẽ tạo sẵn lệnh tắt toàn cục **`agy-pet`** (tại `~/.local/bin/agy-pet`, trỏ thẳng tới file `statusline.py` đã cài). Chỉ cần gõ `agy-pet` để mở menu tương tác nhanh (hoặc gọi trực tiếp subcommand), trạng thái được lưu tại `~/.cache/agy-statusline-pet.json` (fallback `/tmp/agy-statusline-pet.json`) và pet trên statusline sẽ hiện bong bóng phản hồi (`♥`, `🐟`, `🦴`, `🧶`, ...) trong 20 giây:
 
 ```bash
-/home/long/Tests/agy-config/statusline.py --pat          # Vuốt ve pet (+10 mood, +5 XP)
-/home/long/Tests/agy-config/statusline.py --feed         # Cho pet ăn (+15 hunger, +5 mood)
-/home/long/Tests/agy-config/statusline.py --play         # Chơi cùng pet (+12 mood, +8 XP)
-/home/long/Tests/agy-config/statusline.py --next         # Đổi sang pet chính tiếp theo
-/home/long/Tests/agy-config/statusline.py --select dog   # Chọn pet chính (cat/dog/duck/frog/ghost)
-/home/long/Tests/agy-config/statusline.py --squad        # Bật/tắt bầy pet đi kèm
-/home/long/Tests/agy-config/statusline.py --pet-status   # Xem chỉ số mood, hunger, XP
+agy-pet                # Mở menu tương tác [1..6] để vuốt ve, cho ăn, đổi pet...
+agy-pet pat            # Vuốt ve pet (+10 mood, +5 XP)
+agy-pet feed           # Cho pet ăn (+15 hunger, +5 mood)
+agy-pet play           # Chơi cùng pet (+12 mood, +8 XP)
+agy-pet next           # Đổi sang pet chính tiếp theo
+agy-pet select dog     # Chọn pet chính (cat/dog/duck/frog/ghost)
+agy-pet squad          # Bật/tắt bầy pet đi kèm
+agy-pet status         # Xem chỉ số mood, hunger, XP
 ```
+
+*(Các cờ dạng `--pat`, `--feed`, `--play`, `--next`, `--select`, `--squad`, `--pet-status`, `--menu` vẫn được hỗ trợ đầy đủ.)*
 
 ## Yêu cầu
 
@@ -72,10 +75,10 @@ Statusline có sẵn 5 chú pet (`cat`, `dog`, `duck`, `frog`, `ghost`) tự đ�
 
 ### Cài đặt nhanh (`install.sh`)
 
-Chạy `install.sh` để cài `statusline.py` vào `~/.gemini/antigravity-cli/statusline.py` (tự tạo backup `.bak` và cập nhật `~/.gemini/antigravity-cli/settings.json`):
+Chạy `install.sh` để cài `statusline.py` vào `~/.gemini/antigravity-cli/statusline.py`, tạo lệnh tắt `agy-pet` trong `~/.local/bin/agy-pet`, tự tạo backup `.bak` và cập nhật `~/.gemini/antigravity-cli/settings.json`:
 
 ```bash
-chmod +x /home/long/Tests/agy-config/install.sh
+chmod +x ./install.sh
 ./install.sh
 ```
 
@@ -84,16 +87,18 @@ Tùy chọn phổ biến:
 ```bash
 ./install.sh /duong/dan/tuy/chon/statusline.py   # Chỉ định đường dẫn đích tùy ý
 ./install.sh --move                              # Di chuyển (mv) file thay vì sao chép (cp)
+./install.sh --bin-dir ~/bin                     # Đổi thư mục đặt lệnh tắt agy-pet
+./install.sh --no-shortcut                       # Không tạo lệnh tắt agy-pet
 ./install.sh --stack                             # Đặt stack_with_default = true
 ./install.sh --no-config                         # Chỉ cài script, không sửa settings.json
 ```
 
 ### Cài đặt thủ công
 
-1. Đảm bảo script có quyền thực thi:
+1. Sao chép `statusline.py` đến vị trí mong muốn (ví dụ `~/.gemini/antigravity-cli/statusline.py`) và cấp quyền thực thi:
 
 ```bash
-chmod +x /home/long/Tests/agy-config/statusline.py
+chmod +x ~/.gemini/antigravity-cli/statusline.py
 ```
 
 2. Thêm cấu hình `statusLine` vào `~/.gemini/antigravity-cli/settings.json`:
@@ -102,7 +107,7 @@ chmod +x /home/long/Tests/agy-config/statusline.py
 {
   "statusLine": {
     "type": "command",
-    "command": "/home/long/Tests/agy-config/statusline.py",
+    "command": "~/.gemini/antigravity-cli/statusline.py",
     "enabled": true,
     "padding": 0,
     "stack_with_default": false
@@ -114,8 +119,8 @@ chmod +x /home/long/Tests/agy-config/statusline.py
 
 ## Kiểm thử nhanh
 
-Bạn có thể thử chạy thủ công bằng cách pipe một payload JSON mẫu vào `./statusline.py`:
+Bạn có thể thử chạy thủ công bằng cách pipe một payload JSON mẫu vào `statusline.py`:
 
 ```bash
-printf '%s' '{"cwd":"/home/long/Tests/agy-config","model":{"id":"Orchestrator","display_name":"Orchestrator"},"agent_state":"working","cycle_mode":"plan","context_window":{"context_window_size":1048576,"used_percentage":14.24},"cost":{"total_usd":0.42},"quota":{"gemini-weekly":{"remaining_fraction":0.9378,"reset_in_seconds":560580}},"terminal_width":115}' | /home/long/Tests/agy-config/statusline.py
+printf '%s' '{"cwd":"." ,"model":{"id":"Orchestrator","display_name":"Orchestrator"},"agent_state":"working","cycle_mode":"plan","context_window":{"context_window_size":1048576,"used_percentage":14.24},"cost":{"total_usd":0.42},"quota":{"gemini-weekly":{"remaining_fraction":0.9378,"reset_in_seconds":560580}},"terminal_width":115}' | ~/.gemini/antigravity-cli/statusline.py
 ```

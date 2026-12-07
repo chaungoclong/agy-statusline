@@ -709,81 +709,64 @@ def render_pet_segment(agent_state: str, ctx_pct: float, wide: bool) -> str:
     return text
 
 
-def handle_pet_cli(argv: List[str]) -> Optional[int]:
-    """Handle interactive CLI flags (--pat, --feed, --play, --next, --select, --squad, --pet-status)."""
-    if len(argv) <= 1:
-        return None
-
-    cmd = argv[1].strip()
+def _apply_pet_action(
+    action: str, arg: Optional[str] = None
+) -> Tuple[int, str]:
+    """Apply a pet interaction action and return (exit_code, message)."""
     state = load_pet_state()
     active_key = str(state.get("active") or "cat")
     pet = PETS.get(active_key, PETS["cat"])
 
-    if cmd in ("--pet-help", "-h", "--help"):
-        print(
-            "Sử dụng tương tác Pet cho statusline.py:\n"
-            "  --pat              Vuốt ve pet (+10 mood, +5 XP)\n"
-            "  --feed             Cho pet ăn (+15 hunger, +5 mood, +5 XP)\n"
-            "  --play             Chơi cùng pet (+12 mood, -5 hunger, +8 XP)\n"
-            "  --next             Đổi sang pet tiếp theo\n"
-            "  --select <tên>     Chọn pet ({})\n"
-            "  --squad            Bật/tắt chế độ đi theo bầy (squad)\n"
-            "  --pet-status       Xem trạng thái pet hiện tại".format(
-                ", ".join(PET_ORDER)
-            )
-        )
-        return 0
-
-    if cmd == "--pat":
+    if action == "pat":
         state["mood"] = min(100, int(state.get("mood", 85)) + 10)
         state["xp"] = int(state.get("xp", 0)) + 5
         state["last_action"] = "pat"
         state["last_action_ts"] = time.time()
         save_pet_state(state)
-        print(
+        return (
+            0,
             "{} Bạn đã vuốt ve {}! (Mood: {}/100, XP: {})".format(
                 pet["react"]["pat"], pet["name"], state["mood"], state["xp"]
-            )
+            ),
         )
-        return 0
 
-    if cmd == "--feed":
+    if action == "feed":
         state["hunger"] = min(100, int(state.get("hunger", 85)) + 15)
         state["mood"] = min(100, int(state.get("mood", 85)) + 5)
         state["xp"] = int(state.get("xp", 0)) + 5
         state["last_action"] = "feed"
         state["last_action_ts"] = time.time()
         save_pet_state(state)
-        print(
+        return (
+            0,
             "{} Bạn đã cho {} ăn! (Hunger: {}/100, Mood: {}/100, XP: {})".format(
                 pet["react"]["feed"],
                 pet["name"],
                 state["hunger"],
                 state["mood"],
                 state["xp"],
-            )
+            ),
         )
-        return 0
 
-    if cmd == "--play":
+    if action == "play":
         state["mood"] = min(100, int(state.get("mood", 85)) + 12)
         state["hunger"] = max(0, int(state.get("hunger", 85)) - 5)
         state["xp"] = int(state.get("xp", 0)) + 8
         state["last_action"] = "play"
         state["last_action_ts"] = time.time()
         save_pet_state(state)
-        print(
+        return (
+            0,
             "{} Bạn đã chơi cùng {}! (Mood: {}/100, Hunger: {}/100, XP: {})".format(
                 pet["react"]["play"],
                 pet["name"],
                 state["mood"],
                 state["hunger"],
                 state["xp"],
-            )
+            ),
         )
-        return 0
 
-    if cmd == "--next":
+    if action == "next":
         idx = (PET_ORDER.index(active_key) + 1) % len(PET_ORDER)
         new_key = PET_ORDER[idx]
         state["active"] = new_key
@@ -791,48 +774,73 @@ def handle_pet_cli(argv: List[str]) -> Optional[int]:
         state["last_action_ts"] = time.time()
         save_pet_state(state)
         new_pet = PETS[new_key]
-        print(
+        return (
+            0,
             "{} Đã đổi pet chính sang {} ({})!".format(
                 new_pet["idle"][0], new_pet["name"], new_key
-            )
+            ),
         )
-        return 0
 
-    if cmd == "--select":
-        if len(argv) < 3:
-            print("Vui lòng chọn tên pet: {}".format(", ".join(PET_ORDER)))
-            return 1
-        target = argv[2].strip().lower()
+    if action == "select":
+        if not arg:
+            return 1, "Vui lòng chọn tên pet: {}".format(", ".join(PET_ORDER))
+        target = arg.strip().lower()
         if target not in PETS:
-            print(
+            return (
+                1,
                 "Không tìm thấy pet '{}'. Các pet hợp lệ: {}".format(
                     target, ", ".join(PET_ORDER)
-                )
+                ),
             )
-            return 1
         state["active"] = target
         state["last_action"] = "pat"
         state["last_action_ts"] = time.time()
         save_pet_state(state)
         new_pet = PETS[target]
-        print(
+        return (
+            0,
             "{} Đã chọn {} ({}) làm pet chính!".format(
                 new_pet["idle"][0], new_pet["name"], target
-            )
+            ),
         )
-        return 0
 
-    if cmd == "--squad":
+    if action == "squad":
         state["squad"] = not bool(state.get("squad", True))
         save_pet_state(state)
         status_str = "BẬT" if state["squad"] else "TẮT"
-        print("{} Chế độ đi theo bầy (squad): {}".format(pet["mini"], status_str))
-        return 0
+        return 0, "{} Chế độ đi theo bầy (squad): {}".format(pet["mini"], status_str)
 
-    if cmd == "--pet-status":
+    squad_str = "BẬT" if state.get("squad", True) else "TẮT"
+    return (
+        0,
+        "{} Pet chính: {} ({}) | Squad: {} | Mood: {}/100 | Hunger: {}/100 | XP: {}".format(
+            pet["idle"][0],
+            pet["name"],
+            active_key,
+            squad_str,
+            state.get("mood", 85),
+            state.get("hunger", 85),
+            state.get("xp", 0),
+        ),
+    )
+
+
+def run_pet_menu() -> int:
+    """Run an interactive terminal menu to interact with the statusline Pet Squad."""
+    menu_actions = {
+        "1": "pat",
+        "2": "feed",
+        "3": "play",
+        "4": "next",
+        "5": "squad",
+    }
+    while True:
+        state = load_pet_state()
+        active_key = str(state.get("active") or "cat")
+        pet = PETS.get(active_key, PETS["cat"])
         squad_str = "BẬT" if state.get("squad", True) else "TẮT"
         print(
-            "{} Pet chính: {} ({}) | Squad: {} | Mood: {}/100 | Hunger: {}/100 | XP: {}".format(
+            "\n{} {} ({}) | Squad: {} | Mood: {}/100 | Hunger: {}/100 | XP: {}".format(
                 pet["idle"][0],
                 pet["name"],
                 active_key,
@@ -842,9 +850,85 @@ def handle_pet_cli(argv: List[str]) -> Optional[int]:
                 state.get("xp", 0),
             )
         )
+        print(
+            "  [1] ♥ Vuốt ve   [2] 🐟 Cho ăn   [3] 🧶 Chơi cùng\n"
+            "  [4] 🔄 Đổi pet  [5] 🐾 Squad    [6] 🎯 Chọn pet   [q] Thoát"
+        )
+        try:
+            choice = input("Chọn thao tác: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+
+        if choice in ("", "q", "quit", "exit"):
+            return 0
+
+        if choice in menu_actions:
+            _, msg = _apply_pet_action(menu_actions[choice])
+            print(msg)
+        elif choice == "6":
+            try:
+                target = input("Nhập tên pet ({}): ".format("/".join(PET_ORDER))).strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return 0
+            _, msg = _apply_pet_action("select", target)
+            print(msg)
+        else:
+            print("Lựa chọn không hợp lệ '{}'. Nhập 1-6 hoặc q để thoát.".format(choice))
+
+
+def handle_pet_cli(argv: List[str]) -> Optional[int]:
+    """Handle interactive CLI subcommands and flags for Pet Squad."""
+    if len(argv) <= 1:
+        return None
+
+    cmd = argv[1].strip().lower()
+
+    if cmd in ("help", "--pet-help", "-h", "--help"):
+        print(
+            "Tương tác Pet Squad (dùng `agy-pet` hoặc `statusline.py`):\n"
+            "  agy-pet               Mở menu tương tác nhanh\n"
+            "  pat / --pat           Vuốt ve pet (+10 mood, +5 XP)\n"
+            "  feed / --feed         Cho pet ăn (+15 hunger, +5 mood, +5 XP)\n"
+            "  play / --play         Chơi cùng pet (+12 mood, -5 hunger, +8 XP)\n"
+            "  next / --next         Đổi sang pet tiếp theo\n"
+            "  select / --select <tên>  Chọn pet ({})\n"
+            "  squad / --squad       Bật/tắt chế độ đi theo bầy (squad)\n"
+            "  status / --pet-status Xem trạng thái pet hiện tại\n"
+            "  menu / --menu         Mở menu tương tác".format(", ".join(PET_ORDER))
+        )
         return 0
 
-    print("Tham số không hợp lệ '{}'. Dùng --pet-help để xem hướng dẫn.".format(cmd))
+    if cmd in ("menu", "--menu"):
+        return run_pet_menu()
+
+    cmd_map = {
+        "pat": "pat",
+        "--pat": "pat",
+        "feed": "feed",
+        "--feed": "feed",
+        "play": "play",
+        "--play": "play",
+        "next": "next",
+        "--next": "next",
+        "squad": "squad",
+        "--squad": "squad",
+        "status": "status",
+        "--pet-status": "status",
+    }
+    if cmd in cmd_map:
+        rc, msg = _apply_pet_action(cmd_map[cmd])
+        print(msg)
+        return rc
+
+    if cmd in ("select", "--select"):
+        arg = argv[2] if len(argv) >= 3 else None
+        rc, msg = _apply_pet_action("select", arg)
+        print(msg)
+        return rc
+
+    print("Tham số không hợp lệ '{}'. Dùng `agy-pet help` hoặc `--pet-help` để xem hướng dẫn.".format(argv[1]))
     return 1
 
 

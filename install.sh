@@ -6,8 +6,10 @@ SOURCE_FILE="$SCRIPT_DIR/statusline.py"
 
 TARGET_PATH="$HOME/.gemini/antigravity-cli/statusline.py"
 SETTINGS_PATH="$HOME/.gemini/antigravity-cli/settings.json"
+BIN_DIR="$HOME/.local/bin"
 USE_MOVE=false
 NO_CONFIG=false
+NO_SHORTCUT=false
 STACK_WITH_DEFAULT=false
 TARGET_SET=false
 
@@ -24,6 +26,8 @@ Tùy chọn:
       --move             Di chuyển (mv) file thay vì sao chép (cp)
       --settings <path>  Đường dẫn tới settings.json
                          (mặc định: ~/.gemini/antigravity-cli/settings.json)
+      --bin-dir <dir>    Thư mục tạo lệnh tắt agy-pet (mặc định: ~/.local/bin)
+      --no-shortcut      Không tạo lệnh tắt agy-pet
       --no-config        Chỉ cài file script, không chỉnh sửa settings.json
       --stack            Đặt stack_with_default = true trong settings.json
   -h, --help             Hiển thị hướng dẫn này
@@ -62,6 +66,18 @@ while [[ $# -gt 0 ]]; do
       SETTINGS_PATH="$2"
       shift 2
       ;;
+    --bin-dir)
+      if [[ $# -lt 2 ]]; then
+        echo "Lỗi: Thiếu giá trị cho $1" >&2
+        exit 1
+      fi
+      BIN_DIR="$2"
+      shift 2
+      ;;
+    --no-shortcut)
+      NO_SHORTCUT=true
+      shift
+      ;;
     --no-config)
       NO_CONFIG=true
       shift
@@ -99,6 +115,7 @@ fi
 # Mở rộng ~ nếu có và chuẩn hóa đường dẫn đích
 TARGET_PATH="${TARGET_PATH/#\~/$HOME}"
 SETTINGS_PATH="${SETTINGS_PATH/#\~/$HOME}"
+BIN_DIR="${BIN_DIR/#\~/$HOME}"
 
 if [[ "$TARGET_PATH" == */ ]] || [[ -d "$TARGET_PATH" ]]; then
   TARGET_PATH="${TARGET_PATH%/}/statusline.py"
@@ -106,6 +123,7 @@ fi
 
 TARGET_PATH="$(python3 -c 'import os, sys; print(os.path.abspath(os.path.expanduser(sys.argv[1])))' "$TARGET_PATH")"
 SETTINGS_PATH="$(python3 -c 'import os, sys; print(os.path.abspath(os.path.expanduser(sys.argv[1])))' "$SETTINGS_PATH")"
+BIN_DIR="$(python3 -c 'import os, sys; print(os.path.abspath(os.path.expanduser(sys.argv[1])))' "$BIN_DIR")"
 
 TARGET_DIR="$(dirname "$TARGET_PATH")"
 mkdir -p "$TARGET_DIR"
@@ -172,11 +190,38 @@ with open(settings_path, "w", encoding="utf-8") as f:
 PY
 fi
 
+SHORTCUT_PATH=""
+if [[ "$NO_SHORTCUT" == false ]]; then
+  mkdir -p "$BIN_DIR"
+  SHORTCUT_PATH="$BIN_DIR/agy-pet"
+  printf -v QUOTED_TARGET '%q' "$TARGET_PATH"
+  cat > "$SHORTCUT_PATH" <<EOF
+#!/usr/bin/env bash
+if [[ \$# -eq 0 ]]; then
+  exec $QUOTED_TARGET --menu
+fi
+exec $QUOTED_TARGET "\$@"
+EOF
+  chmod +x "$SHORTCUT_PATH"
+fi
+
 echo "Cài đặt thành công!"
 echo "  - Script: $TARGET_PATH"
 if [[ "$NO_CONFIG" == false ]]; then
   echo "  - Cấu hình: $SETTINGS_PATH"
 else
   echo "  - Cấu hình: bỏ qua (--no-config)"
+fi
+if [[ "$NO_SHORTCUT" == false ]]; then
+  echo "  - Lệnh tắt: $SHORTCUT_PATH (gõ 'agy-pet' để mở menu, hoặc 'agy-pet pat' / 'agy-pet feed')"
+  case ":$PATH:" in
+    *":$BIN_DIR:"*) ;;
+    *)
+      echo "Lưu ý: '$BIN_DIR' chưa có trong PATH. Thêm dòng sau vào ~/.bashrc hoặc ~/.zshrc:"
+      echo "  export PATH=\"$BIN_DIR:\$PATH\""
+      ;;
+  esac
+else
+  echo "  - Lệnh tắt: bỏ qua (--no-shortcut)"
 fi
 echo "Mẹo: Trong phiên agy, chạy /statusline enable nếu cần bật hoặc làm mới statusline."
